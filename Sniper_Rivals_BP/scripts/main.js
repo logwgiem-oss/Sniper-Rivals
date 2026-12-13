@@ -1,4 +1,5 @@
 import { world, system, EquipmentSlot, ItemStack } from "@minecraft/server";
+import "./zoom.js";
 
 const ITEM_ID = "sniperrivals:precision_marker";
 const COOLDOWN_TICKS = 40;
