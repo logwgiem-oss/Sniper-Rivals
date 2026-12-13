@@ -3,17 +3,11 @@
   "minecraft:item": {
     "description": {
       "identifier": "sniperrivals:precision_marker",
-      "menu_category": {
-        "category": "equipment"
-      }
+      "menu_category": { "category": "equipment" }
     },
     "components": {
-      "minecraft:display_name": {
-        "value": "Precision Marker"
-      },
-      "minecraft:icon": {
-        "texture": "precision_marker"
-      },
+      "minecraft:display_name": { "value": "Rival Precision Rifle" },
+      "minecraft:icon": { "texture": "precision_marker" },
       "minecraft:max_stack_size": 1,
       "minecraft:cooldown": {
         "category": "sniperrivals:precision_marker",
@@ -22,7 +16,8 @@
       "minecraft:use_modifiers": {
         "use_duration": 0.05,
         "movement_modifier": 1.0
-      }
+      },
+      "minecraft:hand_equipped": true
     }
   }
 }
