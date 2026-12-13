@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Sniper Rivals - Resource Pack",
+    "description": "Editable item model, attachable, and animation starter.",
+    "uuid": "6b1e8e7a-92f0-4a9c-8a12-1d41b3d6a201",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 80]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "6b1e8e7a-92f0-4a9c-8a12-1d41b3d6a202",
+      "version": [1, 0, 0]
+    }
+  ]
+}
