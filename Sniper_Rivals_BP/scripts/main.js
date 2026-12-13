@@ -55,21 +55,27 @@ function finishMatch(winner) {
 function drawProjectile(player, direction, start, distance) {
   const dimension = player.dimension;
   const length = Math.max(1, Math.min(distance, MAX_RANGE));
-  // A short-lived particle tracer makes the in-game projectile visible.
-  // It is a visual Minecraft effect; hit detection remains server-side.
-  for (let d = 1.2; d <= length; d += 1.6) {
-    const point = {
-      x: start.x + direction.x * d,
-      y: start.y + direction.y * d,
-      z: start.z + direction.z * d
-    };
-    safeParticle(dimension, "minecraft:basic_crit_particle", point);
-  }
-  safeParticle(dimension, "minecraft:basic_crit_particle", {
-    x: start.x + direction.x * length,
-    y: start.y + direction.y * length,
-    z: start.z + direction.z * length
-  });
+  const speed = 3.2; // visual blocks per tick
+  const steps = Math.max(1, Math.ceil(length / speed));
+  safeParticle(dimension, "minecraft:basic_crit_particle", start);
+
+  // Animated particle bolt. The server raycast below remains authoritative,
+  // so this visual travel effect cannot disagree with the hit result.
+  let step = 1;
+  let task;
+  task = system.runInterval(() => {
+    const travelled = Math.min(length, step * speed);
+    for (let trail = 0; trail < 3; trail++) {
+      const d = Math.max(0, travelled - trail * 0.7);
+      safeParticle(dimension, "minecraft:basic_crit_particle", {
+        x: start.x + direction.x * d,
+        y: start.y + direction.y * d,
+        z: start.z + direction.z * d
+      });
+    }
+    step++;
+    if (step > steps) system.clearRun(task);
+  }, 1);
 }
 
 function firePrecisionMarker(player) {
