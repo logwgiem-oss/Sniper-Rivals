@@ -1,4 +1,4 @@
-import { world, system } from "@minecraft/server";
+import { world, system, EquipmentSlot } from "@minecraft/server";
 
 const ITEM_ID = "sniperrivals:precision_marker";
 const COOLDOWN_TICKS = 40;
@@ -181,8 +181,19 @@ system.runInterval(() => {
   }
 
   for (const player of players) {
-    if (player.isSneaking) {
-      bar(player, "§bSCOPED MODE §7| §fPrecision view");
+    let heldItem;
+    try {
+      const equipment = player.getComponent("minecraft:equippable");
+      heldItem = equipment?.getEquipment(EquipmentSlot.Mainhand);
+    } catch {
+      heldItem = undefined;
+    }
+
+    const holdingRifle = heldItem?.typeId === ITEM_ID;
+    if (holdingRifle && player.isSneaking) {
+      bar(player, "§b◉ SCOPED MODE §7| §fPrecision view");
+    } else if (holdingRifle) {
+      bar(player, "§7PRECISION RIFLE §8| §fCrouch to scope");
     }
   }
 }, 5);
