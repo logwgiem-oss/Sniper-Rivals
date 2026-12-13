@@ -4,20 +4,20 @@
     "name": "Sniper Rivals - Behavior Pack",
     "description": "Free-for-all minigame rules, cooldowns, and scoring.",
     "uuid": "6b1e8e7a-92f0-4a9c-8a12-1d41b3d6a101",
-    "version": [1, 0, 0],
+    "version": [1, 0, 1],
     "min_engine_version": [1, 21, 80]
   },
   "modules": [
     {
       "type": "data",
       "uuid": "6b1e8e7a-92f0-4a9c-8a12-1d41b3d6a102",
-      "version": [1, 0, 0]
+      "version": [1, 0, 1]
     },
     {
       "type": "script",
       "language": "javascript",
       "uuid": "6b1e8e7a-92f0-4a9c-8a12-1d41b3d6a103",
-      "version": [1, 0, 0],
+      "version": [1, 0, 1],
       "entry": "scripts/main.js"
     }
   ],
