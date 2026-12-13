@@ -1,0 +1,42 @@
+{
+  "namespace": "hud",
+  "custom_scope_overlay": {
+    "type": "image",
+    "texture": "textures/ui/scope_overlay",
+    "size": ["100%", "100%"],
+    "layer": -10,
+    "bindings": [
+      {
+        "binding_name": "#hud_title_text_string"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(#hud_title_text_string = 'scope_overlay')",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hud_title_text/title_frame/title": {
+    "bindings": [
+      {
+        "binding_name": "#hud_title_text_string"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not (#hud_title_text_string = 'scope_overlay'))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "root_panel": {
+    "modifications": [
+      {
+        "array_name": "controls",
+        "operation": "insert_front",
+        "value": {
+          "scope_render@hud.custom_scope_overlay": {}
+        }
+      }
+    ]
+  }
+}
