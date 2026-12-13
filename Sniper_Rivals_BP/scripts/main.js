@@ -1,56 +1,98 @@
 import { world, system } from "@minecraft/server";
 
 const ITEM_ID = "sniperrivals:precision_marker";
-const COOLDOWN_TICKS = 40; // 2 seconds at 20 ticks per second
+const COOLDOWN_TICKS = 40;
 const WIN_SCORE = 20;
 const MAX_RANGE = 80;
+const MIN_PLAYERS = 2;
+const ROUND_RESET_TICKS = 200;
+const SPAWN_DIMENSION = "overworld";
+const SPAWN_OFFSET = 2;
 
 const nextShotAt = new Map();
-const announcedWinners = new Set();
+let matchState = "waiting"; // waiting | active | intermission
+let roundResetAt = 0;
 
-function getOrCreateObjective() {
-  let objective = world.scoreboard.getObjective("sr_elims");
-  if (!objective) {
-    objective = world.scoreboard.addObjective("sr_elims", "Eliminations");
-  }
-  return objective;
+function objective() {
+  let obj = world.scoreboard.getObjective("sr_elims");
+  if (!obj) obj = world.scoreboard.addObjective("sr_elims", "Eliminations");
+  return obj;
 }
 
-function getScore(objective, player) {
-  try {
-    return objective.getScore(player) ?? 0;
-  } catch {
-    return 0;
-  }
+function scoreOf(obj, player) {
+  try { return obj.getScore(player) ?? 0; } catch { return 0; }
 }
 
-function notify(player, message) {
-  try {
-    player.onScreenDisplay.setActionBar(message);
-  } catch {
-    player.sendMessage(message);
-  }
+function bar(player, message) {
+  try { player.onScreenDisplay.setActionBar(message); }
+  catch { try { player.sendMessage(message); } catch {} }
 }
 
-function tryPrecisionTag(player) {
-  const now = system.currentTick;
-  const readyAt = nextShotAt.get(player.id) ?? 0;
+function safeParticle(dimension, id, location) {
+  try { dimension.spawnParticle(id, location); } catch {}
+}
 
-  if (now < readyAt) {
-    const seconds = ((readyAt - now) / 20).toFixed(1);
-    notify(player, `§7Ready in ${seconds}s`);
+function startMatch() {
+  const players = world.getAllPlayers();
+  if (players.length < MIN_PLAYERS || matchState === "active") return;
+  const obj = objective();
+  for (const player of players) {
+    try { obj.setScore(player, 0); } catch {}
+  }
+  nextShotAt.clear();
+  matchState = "active";
+  world.sendMessage("§6§lSNIPER RIVALS §r§7— Free-for-all started! First to 20 tags wins.");
+}
+
+function finishMatch(winner) {
+  if (matchState !== "active") return;
+  matchState = "intermission";
+  roundResetAt = system.currentTick + ROUND_RESET_TICKS;
+  world.sendMessage(`§6§lSNIPER RIVALS: §e${winner.name} §6wins with ${WIN_SCORE} eliminations!`);
+  world.sendMessage("§7New round begins in 10 seconds.");
+}
+
+function drawProjectile(player, direction, start, distance) {
+  const dimension = player.dimension;
+  const length = Math.max(1, Math.min(distance, MAX_RANGE));
+  // A short-lived particle tracer makes the in-game projectile visible.
+  // It is a visual Minecraft effect; hit detection remains server-side.
+  for (let d = 1.2; d <= length; d += 1.6) {
+    const point = {
+      x: start.x + direction.x * d,
+      y: start.y + direction.y * d,
+      z: start.z + direction.z * d
+    };
+    safeParticle(dimension, "minecraft:basic_crit_particle", point);
+  }
+  safeParticle(dimension, "minecraft:basic_crit_particle", {
+    x: start.x + direction.x * length,
+    y: start.y + direction.y * length,
+    z: start.z + direction.z * length
+  });
+}
+
+function firePrecisionMarker(player) {
+  if (matchState !== "active") {
+    bar(player, "§7Waiting for a match to start…");
     return;
   }
 
+  const now = system.currentTick;
+  const readyAt = nextShotAt.get(player.id) ?? 0;
+  if (now < readyAt) {
+    bar(player, `§7Ready in ${((readyAt - now) / 20).toFixed(1)}s`);
+    return;
+  }
   nextShotAt.set(player.id, now + COOLDOWN_TICKS);
 
-  // This is a Minecraft minigame raycast against player entities only.
-  // It is not a real-world weapon simulation.
+  const start = player.getHeadLocation();
+  const direction = player.getViewDirection();
   let hits = [];
   try {
     hits = player.getEntitiesFromViewDirection({ maxDistance: MAX_RANGE });
-  } catch (error) {
-    notify(player, "§cCould not perform the view check in this game version.");
+  } catch {
+    bar(player, "§cShot check failed in this Bedrock version.");
     return;
   }
 
@@ -59,60 +101,86 @@ function tryPrecisionTag(player) {
     hit.entity.typeId === "minecraft:player" &&
     hit.entity.id !== player.id
   );
+  const distance = targetHit?.distance ?? MAX_RANGE;
+  drawProjectile(player, direction, start, distance);
+
+  try { player.dimension.playSound("random.orb", start, { volume: 0.45, pitch: 1.35 }); } catch {}
 
   if (!targetHit) {
-    notify(player, "§7No player tagged");
+    bar(player, "§7Miss — no player tagged");
     return;
   }
 
   const target = targetHit.entity;
+  safeParticle(player.dimension, "minecraft:basic_crit_particle", target.location);
   try {
-    // Minigame elimination: use Minecraft entity damage, attributed to the shooter.
-    target.applyDamage(1000, {
-      damagingEntity: player
-    });
-    notify(player, `§aTagged ${target.name}`);
+    target.applyDamage(1000, { damagingEntity: player });
+    bar(player, `§aTagged ${target.name} §7| §f2s cooldown`);
   } catch {
-    notify(player, "§cTag could not be applied.");
+    bar(player, "§cTag could not be applied.");
   }
 }
 
 world.afterEvents.itemUse.subscribe((event) => {
-  if (event.itemStack.typeId !== ITEM_ID) return;
-  tryPrecisionTag(event.source);
+  if (event.itemStack.typeId === ITEM_ID) firePrecisionMarker(event.source);
 });
 
 world.afterEvents.entityDie.subscribe((event) => {
   const victim = event.deadEntity;
   const attacker = event.damageSource.damagingEntity;
-
+  if (matchState !== "active") return;
   if (!victim || victim.typeId !== "minecraft:player") return;
   if (!attacker || attacker.typeId !== "minecraft:player") return;
   if (victim.id === attacker.id) return;
 
-  const objective = getOrCreateObjective();
-  objective.addScore(attacker, 1);
-
-  const score = getScore(objective, attacker);
+  const obj = objective();
+  obj.addScore(attacker, 1);
+  const score = scoreOf(obj, attacker);
   world.sendMessage(`§e${attacker.name} §7tagged §c${victim.name} §8| §a${score}/${WIN_SCORE}`);
+  if (score >= WIN_SCORE) finishMatch(attacker);
+});
 
-  if (score >= WIN_SCORE && !announcedWinners.has(attacker.id)) {
-    announcedWinners.add(attacker.id);
-    world.sendMessage(`§6§lSNIPER RIVALS: ${attacker.name} wins the match!`);
+// Respawns return players to the world's configured spawn point.
+world.afterEvents.playerSpawn.subscribe((event) => {
+  const player = event.player;
+  nextShotAt.delete(player.id);
+  if (!event.initialSpawn) {
+    system.run(() => {
+      try {
+        const spawn = world.getDefaultSpawnLocation();
+        const dimension = world.getDimension(SPAWN_DIMENSION);
+        player.teleport(
+          { x: spawn.x + SPAWN_OFFSET, y: spawn.y, z: spawn.z + SPAWN_OFFSET },
+          { dimension }
+        );
+        bar(player, "§bRespawned §7— first to 20 wins");
+      } catch {}
+    });
   }
 });
 
-// Presentation placeholder: crouching indicates scoped mode.
-// A dedicated client-side scope overlay/camera implementation is a later step.
 system.runInterval(() => {
-  for (const player of world.getAllPlayers()) {
+  const players = world.getAllPlayers();
+
+  if (matchState === "waiting" && players.length >= MIN_PLAYERS) startMatch();
+
+  if (matchState === "active" && players.length < MIN_PLAYERS) {
+    matchState = "waiting";
+    world.sendMessage("§7Match paused: waiting for at least 2 players.");
+  }
+
+  if (matchState === "intermission" && system.currentTick >= roundResetAt) {
+    matchState = "waiting";
+    startMatch();
+  }
+
+  for (const player of players) {
     if (player.isSneaking) {
-      notify(player, "§bSCOPED MODE §7| §fPrecision view");
+      bar(player, "§bSCOPED MODE §7| §fPrecision view");
     }
   }
 }, 5);
 
 world.afterEvents.playerLeave.subscribe((event) => {
   nextShotAt.delete(event.playerId);
-  announcedWinners.delete(event.playerId);
 });
