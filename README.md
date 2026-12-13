@@ -3,38 +3,48 @@
 A Minecraft Bedrock free-for-all minigame built around a fictional precision-tag rifle.
 
 ## Match rules
-- Free-for-all multiplayer
-- First player to **20 eliminations** wins
-- A successful tag eliminates the target in the Minecraft minigame
-- **2-second cooldown**, infinite uses, no ammo and no reloading
-- Crouch to enter the displayed scoped mode; standing returns to normal view
-- Respawns return players to the world's configured spawn point
-- A new round starts after a 10-second winner intermission
-- Designed for both compact and large arenas
+- Free-for-all multiplayer; at least two players to start.
+- First player to **20 eliminations** wins.
+- A successful hit eliminates another player in this minigame.
+- **2-second cooldown**, unlimited uses, no ammunition and no reloading.
+- Crouch while holding the rifle to display scoped mode; stand to return to normal mode.
+- Players receive the rifle automatically when they join/spawn and at match start.
+- Respawns return players near the world's configured default spawn.
+- A new round starts after a 10-second winner intermission.
+- Includes build plans for both compact and large arenas.
 
-## What's included
-- Sniper_Rivals_BP: item, recipe and Script API match logic
-- Sniper_Rivals_RP: custom 3D rifle geometry, attachable, textures and crouch animation controller
-- docs/GAMEPLAY.md: setup, rules and testing checklist
-- Maps/README.md: build plans for a small and a large arena
+## Project contents
+- `Sniper_Rivals_BP/`: rifle item, recipe, and Script API match logic.
+- `Sniper_Rivals_RP/`: custom 3D rifle geometry, attachable, textures, and crouch animation controller.
+- `docs/GAMEPLAY.md`: setup, rules, controls, and testing.
+- `Maps/README.md`: Crossfire and Overlook arena build plans.
+- `.github/workflows/package-addon.yml`: validates pack JSON and builds a downloadable `.mcaddon` artifact on GitHub Actions.
 
 ## Requirements
-Targets Minecraft Bedrock 1.21.80+ and @minecraft/server 2.0.0. If your installed Bedrock build uses a newer stable API, update the dependency in the behavior-pack manifest and test the API calls.
+Targets Minecraft Bedrock 1.21.80+ and `@minecraft/server` 2.0.0.
 
-## Install for development
-1. Copy both pack folders into the matching Bedrock development_behavior_packs and development_resource_packs directories.
-2. Create a world and activate both packs.
-3. Set the world's spawn point inside your chosen arena (the script uses the default world spawn for respawns).
-4. Enable the Script API experiments only if required by your game build.
-5. Join with at least one other player. The round starts automatically when two or more players are online.
+## Install
+1. Download the `Sniper-Rivals.mcaddon` artifact from the repository's latest successful **Actions** run.
+2. Open the downloaded file with Minecraft to import the Behavior Pack and Resource Pack.
+3. Create a world and activate both packs in the world settings.
+4. Set the world's default spawn point inside your arena.
+5. Join with at least one other player. The match starts automatically.
+6. Optional: display eliminations with `/scoreboard objectives setdisplay sidebar sr_elims`.
+
+For development, copy the two pack folders into the matching Bedrock development pack directories.
 
 ## Controls
 - Hold the Rival Precision Rifle and use it to fire.
-- Each shot creates a short particle tracer; hit detection is checked server-side along the player's view.
-- Crouch for the scoped-mode status indicator.
-- No ammo management or reload action exists.
+- Each shot creates an animated particle tracer. Hit detection uses the server-side view check.
+- Crouch while holding the rifle to show scoped mode; stand to return to normal mode.
+- There is no ammunition or reload mechanic.
 
-## Important implementation notes
-This is a source project, not a prebuilt or in-game-certified .mcaddon. The 3D model is an editable Blockbench starter and may need first-person attachable transform adjustments for your target device. The particle projectile is a visual tracer while the authoritative hit check is an instant view raycast; it is not a physical moving projectile. The crouch state currently shows a scoped-mode indicator rather than a true camera zoom or full-screen scope overlay.
+## Important limitations
+- The scoped state is currently a HUD indicator, **not** a real camera zoom or circular scope overlay. Bedrock's stable Script API does not provide a general-purpose per-player camera FOV control for this implementation.
+- The tracer is visual; hit detection resolves immediately using a view raycast. It is not a physical travelling projectile.
+- The map folder contains detailed build plans, not finished `.mcworld` files.
+- The 3D model is an editable Blockbench starter and may need first-person attachable transform/UV polish.
+- The add-on has not been launched in a live Bedrock multiplayer world here. Validate gameplay, particles, inventory delivery, respawns, and API compatibility on your exact Bedrock version/device before publishing.
 
-Test multiplayer line-of-sight, particle visibility, respawns, and scoring on the exact Bedrock version you plan to host. See the gameplay guide and map plans before publishing.
+## Arena plans
+See [Maps/README.md](Maps/README.md) for the compact Crossfire arena and larger Overlook arena.
