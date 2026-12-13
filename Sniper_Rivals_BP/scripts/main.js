@@ -1,4 +1,4 @@
-import { world, system, EquipmentSlot } from "@minecraft/server";
+import { world, system, EquipmentSlot, ItemStack } from "@minecraft/server";
 
 const ITEM_ID = "sniperrivals:precision_marker";
 const COOLDOWN_TICKS = 40;
@@ -10,7 +10,7 @@ const SPAWN_DIMENSION = "overworld";
 const SPAWN_OFFSET = 2;
 
 const nextShotAt = new Map();
-let matchState = "waiting"; // waiting | active | intermission
+let matchState = "waiting";
 let roundResetAt = 0;
 
 function objective() {
@@ -32,12 +32,35 @@ function safeParticle(dimension, id, location) {
   try { dimension.spawnParticle(id, location); } catch {}
 }
 
+function hasRifle(player) {
+  try {
+    const inventory = player.getComponent("minecraft:inventory")?.container;
+    if (!inventory) return false;
+    for (let slot = 0; slot < inventory.size; slot++) {
+      if (inventory.getItem(slot)?.typeId === ITEM_ID) return true;
+    }
+  } catch {}
+  return false;
+}
+
+function giveRifle(player) {
+  try {
+    if (hasRifle(player)) return;
+    const inventory = player.getComponent("minecraft:inventory")?.container;
+    if (inventory) inventory.addItem(new ItemStack(ITEM_ID, 1));
+  } catch {
+    bar(player, "§cCould not give rifle. Check that both packs are enabled.");
+  }
+}
+
 function startMatch() {
   const players = world.getAllPlayers();
   if (players.length < MIN_PLAYERS || matchState === "active") return;
   const obj = objective();
   for (const player of players) {
     try { obj.setScore(player, 0); } catch {}
+    giveRifle(player);
+    bar(player, "§6SNIPER RIVALS §7| First to 20 eliminations");
   }
   nextShotAt.clear();
   matchState = "active";
@@ -55,15 +78,12 @@ function finishMatch(winner) {
 function drawProjectile(player, direction, start, distance) {
   const dimension = player.dimension;
   const length = Math.max(1, Math.min(distance, MAX_RANGE));
-  const speed = 3.2; // visual blocks per tick
+  const speed = 3.2;
   const steps = Math.max(1, Math.ceil(length / speed));
   safeParticle(dimension, "minecraft:basic_crit_particle", start);
 
-  // Animated particle bolt. The server raycast below remains authoritative,
-  // so this visual travel effect cannot disagree with the hit result.
   let step = 1;
-  let task;
-  task = system.runInterval(() => {
+  const task = system.runInterval(() => {
     const travelled = Math.min(length, step * speed);
     for (let trail = 0; trail < 3; trail++) {
       const d = Math.max(0, travelled - trail * 0.7);
@@ -90,11 +110,10 @@ function firePrecisionMarker(player) {
     bar(player, `§7Ready in ${((readyAt - now) / 20).toFixed(1)}s`);
     return;
   }
-  nextShotAt.set(player.id, now + COOLDOWN_TICKS);
 
   const start = player.getHeadLocation();
   const direction = player.getViewDirection();
-  let hits = [];
+  let hits;
   try {
     hits = player.getEntitiesFromViewDirection({ maxDistance: MAX_RANGE });
   } catch {
@@ -102,6 +121,7 @@ function firePrecisionMarker(player) {
     return;
   }
 
+  nextShotAt.set(player.id, now + COOLDOWN_TICKS);
   const targetHit = hits.find((hit) =>
     hit.entity &&
     hit.entity.typeId === "minecraft:player" &&
@@ -113,7 +133,7 @@ function firePrecisionMarker(player) {
   try { player.dimension.playSound("random.orb", start, { volume: 0.45, pitch: 1.35 }); } catch {}
 
   if (!targetHit) {
-    bar(player, "§7Miss — no player tagged");
+    bar(player, "§7Miss — no player tagged §8| §f2s cooldown");
     return;
   }
 
@@ -128,7 +148,9 @@ function firePrecisionMarker(player) {
 }
 
 world.afterEvents.itemUse.subscribe((event) => {
-  if (event.itemStack.typeId === ITEM_ID) firePrecisionMarker(event.source);
+  if (event.itemStack.typeId === ITEM_ID && event.source.typeId === "minecraft:player") {
+    firePrecisionMarker(event.source);
+  }
 });
 
 world.afterEvents.entityDie.subscribe((event) => {
@@ -146,12 +168,12 @@ world.afterEvents.entityDie.subscribe((event) => {
   if (score >= WIN_SCORE) finishMatch(attacker);
 });
 
-// Respawns return players to the world's configured spawn point.
 world.afterEvents.playerSpawn.subscribe((event) => {
   const player = event.player;
   nextShotAt.delete(player.id);
-  if (!event.initialSpawn) {
-    system.run(() => {
+  system.run(() => {
+    giveRifle(player);
+    if (!event.initialSpawn) {
       try {
         const spawn = world.getDefaultSpawnLocation();
         const dimension = world.getDimension(SPAWN_DIMENSION);
@@ -161,8 +183,8 @@ world.afterEvents.playerSpawn.subscribe((event) => {
         );
         bar(player, "§bRespawned §7— first to 20 wins");
       } catch {}
-    });
-  }
+    }
+  });
 });
 
 system.runInterval(() => {
@@ -180,20 +202,21 @@ system.runInterval(() => {
     startMatch();
   }
 
+  const obj = objective();
   for (const player of players) {
     let heldItem;
     try {
-      const equipment = player.getComponent("minecraft:equippable");
-      heldItem = equipment?.getEquipment(EquipmentSlot.Mainhand);
-    } catch {
-      heldItem = undefined;
-    }
+      heldItem = player.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Mainhand);
+    } catch {}
 
-    const holdingRifle = heldItem?.typeId === ITEM_ID;
-    if (holdingRifle && player.isSneaking) {
-      bar(player, "§b◉ SCOPED MODE §7| §fPrecision view");
-    } else if (holdingRifle) {
-      bar(player, "§7PRECISION RIFLE §8| §fCrouch to scope");
+    if (heldItem?.typeId !== ITEM_ID) continue;
+    const score = scoreOf(obj, player);
+    const remaining = Math.max(0, (nextShotAt.get(player.id) ?? 0) - system.currentTick);
+    const cooldownText = remaining > 0 ? `§8|${(remaining / 20).toFixed(1)}s` : "§a| READY";
+    if (player.isSneaking) {
+      bar(player, `§b◉ SCOPED MODE §7| §f${score}/${WIN_SCORE} §r${cooldownText}`);
+    } else {
+      bar(player, `§7PRECISION RIFLE §8| §fCrouch to scope §7| §f${score}/${WIN_SCORE} §r${cooldownText}`);
     }
   }
 }, 5);
