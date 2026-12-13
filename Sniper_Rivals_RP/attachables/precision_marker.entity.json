@@ -14,7 +14,17 @@
       },
       "render_controllers": [
         "controller.render.default"
-      ]
+      ],
+      "animations": {
+        "idle": "animation.sniperrivals.precision_marker.idle",
+        "scoped_pose": "animation.sniperrivals.precision_marker.scoped_pose",
+        "aim_controller": "controller.animation.sniperrivals.precision_marker"
+      },
+      "scripts": {
+        "animate": [
+          "aim_controller"
+        ]
+      }
     }
   }
 }
