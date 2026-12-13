@@ -28,6 +28,31 @@ function bar(player, message) {
   catch { try { player.sendMessage(message); } catch {} }
 }
 
+// -----------------------------------------------------------------------------
+// EXTENSION POINTS — general presentation systems
+// These are intentionally unconnected placeholders. Add your own implementation
+// here without changing the match, scoring, cooldown, or respawn systems.
+// -----------------------------------------------------------------------------
+
+/**
+ * General-purpose camera presentation hook.
+ * TODO: Add a standalone camera effect of your choice.
+ * Keep activation and cleanup self-contained; restore the player's normal view
+ * when your effect ends or the player leaves.
+ */
+function applyCustomCameraEffect(player) {
+  // YOUR CAMERA-EFFECT CODE GOES HERE
+}
+
+/**
+ * General-purpose custom HUD/UI hook.
+ * TODO: Add your own non-gameplay UI presentation here.
+ * Place image assets in your resource pack and reference them from your UI setup.
+ */
+function updateCustomHud(player) {
+  // YOUR CUSTOM HUD / UI CODE GOES HERE
+}
+
 function safeParticle(dimension, id, location) {
   try { dimension.spawnParticle(id, location); } catch {}
 }
